@@ -432,6 +432,20 @@
       border-color: #171717 !important;
       box-shadow: 5px 5px 0 #f4c948 !important;
     }
+    .scaled-vp-wrap {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+    }
+    .scaled-vp-iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border: 0;
+      max-width: none !important;
+      max-height: none !important;
+      transform-origin: top left;
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-[#f4c948] selection:text-[#171717]">
@@ -927,6 +941,8 @@
         summary: "A 39-second motion showcase contrasting the legacy display against a cleaner, more informative passenger screen. Features bilingual station names (like Dhaka University, Bangladesh Secretariat, and Agargaon), dynamic route progress arrows, station landmarks, clear Left/Right door alerts, and adaptive Day & Night contrast modes.",
         highlights: ["Bangla + English", "Live Route Arrow", "Voice Announcements", "Day & Night Modes", "Station Landmarks", "Clear Door Alerts"],
         liveUrl: "https://tasnimulnijhum.github.io/metrorail_animation_redesign/",
+        embedUrl: "https://tasnimulnijhum.github.io/metrorail_animation_redesign/?muted=1",
+        silentPreview: true,
         displayUrl: "tasnimulnijhum.github.io/metrorail_animation_redesign",
         viewportW: 1920,
         viewportH: 1080,
@@ -1322,11 +1338,11 @@
                   <span class="w-2.5 h-2.5 rounded-full bg-[#f4c948]"></span>
                   <span class="w-2.5 h-2.5 rounded-full bg-[#1ea866]"></span>
                 </div>
-                <span class="truncate font-mono text-[10px] text-white/85 px-2 py-0.5 rounded bg-white/10">${p.displayUrl}${p.viewportW ? ` • ${p.viewportW}×${p.viewportH}` : ''}</span>
+                <span class="truncate font-mono text-[10px] text-white/85 px-2 py-0.5 rounded bg-white/10">${p.displayUrl}${p.viewportW ? ` • ${p.viewportW}×${p.viewportH}` : ''}${p.silentPreview ? ' • 🔇' : ''}</span>
                 <a href="${p.liveUrl}" target="_blank" rel="noopener noreferrer" data-stop-card class="shrink-0 px-2 py-0.5 bg-[#f4c948] text-[#171717] font-bold uppercase text-[10px] rounded hover:bg-white transition-colors">Open ↗</a>
               </div>
               <div class="scaled-vp-wrap relative w-full overflow-hidden bg-[#111]" data-vw="${p.viewportW || 1366}" data-vh="${p.viewportH || 768}" style="aspect-ratio:${p.viewportW || 1366}/${p.viewportH || 768};">
-                <iframe src="${p.liveUrl}" title="${p.title} Live Preview (${p.viewportW || 1366}×${p.viewportH || 768})" loading="lazy" class="scaled-vp-iframe border-0" style="width:${p.viewportW || 1366}px;height:${p.viewportH || 768}px;position:absolute;top:0;left:0;transform-origin:top left;" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                <iframe src="${p.embedUrl || p.liveUrl}" title="${p.title} Live Preview (${p.viewportW || 1366}×${p.viewportH || 768})" loading="lazy" allow="${p.silentPreview ? "autoplay 'none'" : 'autoplay'}" class="scaled-vp-iframe border-0 ${p.silentPreview ? 'pointer-events-none' : ''}" style="width:${p.viewportW || 1366}px;height:${p.viewportH || 768}px;position:absolute;top:0;left:0;transform-origin:top left;" referrerpolicy="no-referrer-when-downgrade"></iframe>
               </div>
             </div>
           `;
@@ -1518,7 +1534,7 @@
               <a href="${p.liveUrl}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3 py-1 bg-[#f4c948] text-[#171717] font-bold uppercase text-[11px] rounded hover:bg-white transition-colors">Open Live Site ↗</a>
             </div>
             <div class="scaled-vp-wrap relative w-full overflow-hidden bg-[#111]" data-vw="${p.viewportW || 1366}" data-vh="${p.viewportH || 768}" style="aspect-ratio:${p.viewportW || 1366}/${p.viewportH || 768};">
-              <iframe src="${p.liveUrl}" title="${p.title} Live Preview (${p.viewportW || 1366}×${p.viewportH || 768})" class="scaled-vp-iframe border-0" style="width:${p.viewportW || 1366}px;height:${p.viewportH || 768}px;position:absolute;top:0;left:0;transform-origin:top left;" referrerpolicy="no-referrer-when-downgrade"></iframe>
+              <iframe src="${p.embedUrl || p.liveUrl}" title="${p.title} Live Preview (${p.viewportW || 1366}×${p.viewportH || 768})" allow="${p.silentPreview ? "autoplay 'none'" : 'autoplay'}" class="scaled-vp-iframe border-0" style="width:${p.viewportW || 1366}px;height:${p.viewportH || 768}px;position:absolute;top:0;left:0;transform-origin:top left;" referrerpolicy="no-referrer-when-downgrade"></iframe>
             </div>
           </div>
         `;
@@ -1532,7 +1548,18 @@
         <span class="px-2.5 py-1 text-xs font-bold bg-[#f4e8c1] border border-[#171717]/25 rounded">${h}</span>
       `).join("");
 
-      document.getElementById("projectModal").classList.remove("hidden"); syncBodyScroll();
+      const modalEl = document.getElementById("projectModal");
+      const dialogBox = modalEl.firstElementChild;
+      if (dialogBox) {
+        dialogBox.classList.toggle("max-w-5xl", !!p.liveUrl);
+        dialogBox.classList.toggle("max-w-3xl", !p.liveUrl);
+      }
+      modalEl.classList.remove("hidden");
+      syncBodyScroll();
+      scale1080Iframes();
+      requestAnimationFrame(scale1080Iframes);
+      setTimeout(scale1080Iframes, 80);
+      setTimeout(scale1080Iframes, 250);
     }
 
     function closeProjectModal() { document.getElementById("projectModal").classList.add("hidden"); syncBodyScroll(); }
@@ -1726,14 +1753,28 @@
     });
 
     // Exact 1920x1080 responsive iframe scaler
+    let vpResizeObserver = null;
+    if ("ResizeObserver" in window) {
+      vpResizeObserver = new ResizeObserver(() => scale1080Iframes());
+    }
+
     function scale1080Iframes() {
       document.querySelectorAll(".scaled-vp-wrap").forEach(wrap => {
         const iframe = wrap.querySelector(".scaled-vp-iframe");
         if (!iframe) return;
+        if (vpResizeObserver && !wrap.dataset.observed) {
+          vpResizeObserver.observe(wrap);
+          wrap.dataset.observed = "1";
+        }
         const vw = parseFloat(wrap.dataset.vw) || 1366;
+        const vh = parseFloat(wrap.dataset.vh) || 768;
         const w = wrap.clientWidth;
+        const h = wrap.clientHeight;
         if (w <= 0) return;
-        iframe.style.transform = `scale(${w / vw})`;
+        const scale = h > 0 ? Math.min(w / vw, h / vh) : (w / vw);
+        iframe.style.width = `${vw}px`;
+        iframe.style.height = `${vh}px`;
+        iframe.style.transform = `scale(${scale})`;
       });
     }
     window.addEventListener("resize", scale1080Iframes, { passive: true });
